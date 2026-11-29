@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { QueryClient, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { Printer } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { getSharedStudentResult } from '@/services/sharedResults'
 import { ResultSheet } from '@/features/results/ResultSheet'
 import { printReportCard } from '@/lib/printReportCard'
 import { Button } from '@/components/ui/button'
@@ -9,9 +9,9 @@ import { ErrorState } from '@/components/shared/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { StudentResultPayload } from '@/types/database'
 
-// New result RPCs are deployed by the accompanying migration.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as any
+// Login changes clear the private app cache. Keep public link requests independent
+// so an INITIAL_SESSION event cannot remove an observed, in-flight result query.
+const sharedResultQueryClient = new QueryClient()
 
 export function SharedResultPage() {
   const { token } = useParams()
@@ -19,16 +19,17 @@ export function SharedResultPage() {
     queryKey: ['shared-result', token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: async () => {
-      const { data, error } = await db.rpc('get_shared_student_result', { p_token: token })
-      if (error) throw error
-      return data as StudentResultPayload
-    },
-  })
+    networkMode: 'always',
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => getSharedStudentResult(token!, signal),
+  }, sharedResultQueryClient)
 
   if (resultQuery.isLoading) return <SharedResultSkeleton />
   if (resultQuery.error || !resultQuery.data) {
-    return <div className="mx-auto min-h-screen max-w-xl p-6"><ErrorState message={(resultQuery.error as Error)?.message || 'Result not found'} /></div>
+    return <div className="mx-auto min-h-screen max-w-xl p-6" role="alert"><ErrorState message={(resultQuery.error as Error)?.message || 'Result not found'} />
+      <div className="text-center"><Button variant="outline" disabled={resultQuery.isFetching} onClick={() => void resultQuery.refetch()}>Try again</Button></div>
+    </div>
   }
 
   return (
