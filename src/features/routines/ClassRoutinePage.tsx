@@ -39,7 +39,7 @@ export function ClassRoutinePage({ publicView = false }: { publicView?: boolean 
   const timetableSettings = (query.data?.settings ?? []).filter(row => row.class_id === classId)
   const downloadPath = timetableSettings[0]?.download_path
   const content = <div className="min-w-0 space-y-2 sm:space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-3"><div><h1 className="text-lg font-bold sm:text-2xl">Class routine</h1><p className="mt-0.5 text-[10px] text-muted-foreground sm:mt-1 sm:text-sm">Weekly class timetable · All times are Bangladesh time.</p></div>
+    <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-3"><div><h1 className="text-lg font-bold sm:text-2xl">Class routine</h1><p className="mt-0.5 text-[10px] text-muted-foreground sm:mt-1 sm:text-sm">Weekly class timetable</p></div>
       {publicView && <Button variant="ghost" asChild><Link to={session ? '/dashboard' : '/login'}>{session ? 'Dashboard' : 'Sign in'}</Link></Button>}
     </header>
     {downloadPath && !loading && <div className="flex justify-end"><Button variant="outline" size="sm" asChild><a href={classRoutinesService.downloadUrl(downloadPath)} download><Download className="mr-1 h-3.5 w-3.5" />Download routine</a></Button></div>}

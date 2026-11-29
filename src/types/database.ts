@@ -171,6 +171,7 @@ export interface ClassWithDetails extends Class {
 }
 
 export interface Student {
+  graduated_on?: string | null
   id: string
   profile_id: string | null
   admission_number: string
@@ -208,7 +209,7 @@ export interface StudentWithClass extends Student {
   classes: Class | null
 }
 
-export type EnrollmentStatus = 'active' | 'promoted' | 'transferred' | 'withdrawn'
+export type EnrollmentStatus = 'active' | 'promoted' | 'transferred' | 'withdrawn' | 'graduated'
 
 export interface StudentEnrollment {
   id: string

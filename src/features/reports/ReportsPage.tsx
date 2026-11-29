@@ -257,7 +257,7 @@ export function ReportsPage() {
   } = useAttendanceFineSetting()
   const [selectedClass, setSelectedClass] = useState('')
   const [chartType, setChartType] = useState<'column' | 'line'>('column')
-  const [studentScope, setStudentScope] = useState<'all' | 'below'>('all')
+  const [studentScope, setStudentScope] = useState<'all' | 'below' | 'above'>('all')
   const [percentageThreshold, setPercentageThreshold] = useState('75')
   const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'))
   const [endDate, setEndDate] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'))
@@ -299,12 +299,14 @@ export function ReportsPage() {
     && parsedPercentageThreshold <= 100
   const reportRows = (studentReport ?? []).filter(row =>
     studentScope === 'all'
-      || (percentageFilterValid && Number(row.percentage) < parsedPercentageThreshold)
+      || (percentageFilterValid && (studentScope === 'above'
+        ? Number(row.percentage) > parsedPercentageThreshold
+        : Number(row.percentage) < parsedPercentageThreshold))
   )
   const studentFilterDescription = studentScope === 'all'
     ? 'All students'
     : percentageFilterValid
-      ? 'Attendance below ' + parsedPercentageThreshold + '%'
+      ? 'Attendance ' + studentScope + ' ' + parsedPercentageThreshold + '%'
       : 'Invalid percentage filter'
   const { data: dailyData, isLoading: dailyLoading } = useDailyReport(
     format(subDays(new Date(), 13), 'yyyy-MM-dd'),
@@ -467,22 +469,23 @@ export function ReportsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className={studentScope === 'below' ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_8rem] gap-2' : 'min-w-0'}>
+            <div className={studentScope !== 'all' ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_8rem] gap-2' : 'min-w-0'}>
               <div className="min-w-0 space-y-1.5">
                 <Label className="text-xs">Students</Label>
-                <Select value={studentScope} onValueChange={value => setStudentScope(value as 'all' | 'below')}>
+                <Select value={studentScope} onValueChange={value => setStudentScope(value as 'all' | 'below' | 'above')}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All students</SelectItem>
                     <SelectItem value="below">Below attendance percentage</SelectItem>
+                    <SelectItem value="above">Above attendance percentage</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              {studentScope === 'below' && (
+              {studentScope !== 'all' && (
                 <div className="min-w-0 space-y-1.5">
-                  <Label className="text-xs" htmlFor="attendance-percentage-filter">Below</Label>
+                  <Label className="text-xs" htmlFor="attendance-percentage-filter">{studentScope === 'above' ? 'Above' : 'Below'}</Label>
                   <div className="relative">
                     <Input id="attendance-percentage-filter" type="number" min="0" max="100" step="1" inputMode="decimal" value={percentageThreshold} onChange={event => setPercentageThreshold(event.target.value)} aria-invalid={!percentageFilterValid} className="pr-8" />
                     <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">%</span>
@@ -521,7 +524,7 @@ export function ReportsPage() {
               </Button>
             </div>
           </div>
-          {studentScope === 'below' && !percentageFilterValid && <p className="mt-2 text-xs text-destructive">Enter an attendance percentage from 0 to 100.</p>}
+          {studentScope !== 'all' && !percentageFilterValid && <p className="mt-2 text-xs text-destructive">Enter an attendance percentage from 0 to 100.</p>}
           </section>
 
           {!selectedClass && (
@@ -672,9 +675,9 @@ export function ReportsPage() {
               No attendance data for selected period
             </div>
           )}
-          {studentReport && studentReport.length > 0 && reportRows.length === 0 && studentScope === 'below' && percentageFilterValid && !studentLoading && (
+          {studentReport && studentReport.length > 0 && reportRows.length === 0 && studentScope !== 'all' && percentageFilterValid && !studentLoading && (
             <div className="py-12 text-center text-muted-foreground text-sm">
-              No students have attendance below {parsedPercentageThreshold}% for the selected period.
+              No students have attendance {studentScope} {parsedPercentageThreshold}% for the selected period.
             </div>
           )}
         </CardContent>

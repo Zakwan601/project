@@ -24,6 +24,9 @@ verify_jwt = false
 [functions.bulk-student-logins]
 verify_jwt = false
 
+[functions.graduate-students]
+verify_jwt = true
+
 # Temporarily disabled; keep the Turnstile integration in the application.
 [auth.captcha]
 enabled = false

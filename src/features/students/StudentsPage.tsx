@@ -47,6 +47,8 @@ import {
   type BulkStudentLoginResult,
 } from '@/services/studentLogins'
 import { BulkStudentUpdateDialog } from './BulkStudentUpdateDialog'
+import { GraduationDialog, PendingGraduations } from './GraduationDialog'
+import type { GraduationJob } from '@/services/graduation'
 
 import { MoreHorizontal } from 'lucide-react'
 
@@ -156,6 +158,9 @@ export function StudentsPage() {
   const [search, setSearch] = useState('')
   const [classFilter, setClassFilter] = useState('all')
   const [academicSessionFilter, setAcademicSessionFilter] = useState('all')
+  const [studentStatusFilter, setStudentStatusFilter] = useState('current')
+  const [graduationOpen, setGraduationOpen] = useState(false)
+  const [graduationJob, setGraduationJob] = useState<GraduationJob | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -210,7 +215,9 @@ export function StudentsPage() {
     const matchesSession = academicSessionFilter === 'all'
       || classes?.some(cls => cls.id === student.class_id && cls.academic_year_id === academicSessionFilter)
 
-    return matchesSearch && matchesClass && matchesSession
+    const matchesStatus = studentStatusFilter === 'all'
+      || (studentStatusFilter === 'graduated' ? Boolean(student.graduated_on) : !student.graduated_on)
+    return matchesSearch && matchesClass && matchesSession && matchesStatus
   }) ?? []
   const selectedClassDetails = classes?.find(currentClass => currentClass.id === classFilter)
   const selectedClassGroupLabel = selectedClassDetails?.class_group === 'business'
@@ -233,7 +240,7 @@ export function StudentsPage() {
   useEffect(() => {
     setPage(1)
     setSelectedStudentIds([])
-  }, [search, classFilter, academicSessionFilter])
+  }, [search, classFilter, academicSessionFilter, studentStatusFilter])
 
   useEffect(() => {
     setPage(currentPage)
@@ -548,6 +555,9 @@ export function StudentsPage() {
               <DropdownMenuItem onSelect={() => setPromotionOpen(true)}>
                 <GraduationCap className="h-4 w-4" /> Promote ({selectedStudentIds.length})
               </DropdownMenuItem>
+              {isFullAdmin && <DropdownMenuItem onSelect={() => { setGraduationJob(null); setGraduationOpen(true) }}>
+                <GraduationCap className="h-4 w-4" /> Graduate Class 12 ({selectedStudentIds.length})
+              </DropdownMenuItem>}
               <DropdownMenuSeparator />
             </>}
             <DropdownMenuItem onSelect={exportStudentList} disabled={!selectedClassDetails || filtered.length === 0}>
@@ -676,6 +686,14 @@ export function StudentsPage() {
       <section aria-label="Student filters" className="mb-3 sm:mb-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <StudentSearchInput value={search} onChange={setSearch} className="sm:max-w-sm" />
+            <Select value={studentStatusFilter} onValueChange={setStudentStatusFilter}>
+              <SelectTrigger className="w-full sm:w-44" aria-label="Filter student status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">Current students</SelectItem>
+                <SelectItem value="graduated">Graduated students</SelectItem>
+                <SelectItem value="all">All students</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={academicSessionFilter} onValueChange={value => {
               setAcademicSessionFilter(value)
               setClassFilter('all')
@@ -709,6 +727,22 @@ export function StudentsPage() {
             </Select>
           </div>
       </section>
+
+      {isFullAdmin && <>
+        <PendingGraduations onResume={job => { setGraduationJob(job); setGraduationOpen(true) }} />
+        <GraduationDialog open={graduationOpen} onOpenChange={setGraduationOpen}
+          studentIds={selectedStudentIds} initialJob={graduationJob}
+          eligible={selectedStudentIds.every(id => students?.some(student => student.id === id && student.is_active && !student.graduated_on && student.classes?.grade === '12'))}
+          onComplete={() => setSelectedStudentIds([])} />
+      </>}
+
+      {canWriteStudents && selectedStudentIds.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-3 py-2 text-xs">
+        <span>{selectedStudentIds.length} students selected.</span>
+        {allPageSelected && filtered.some(student => !selectedStudentIds.includes(student.id)) &&
+          <button type="button" className="font-medium text-primary underline underline-offset-2"
+            onClick={() => setSelectedStudentIds(filtered.map(student => student.id))}>Select all {filtered.length} matching students</button>}
+        <button type="button" className="text-muted-foreground underline underline-offset-2" onClick={() => setSelectedStudentIds([])}>Clear selection</button>
+      </div>}
 
       <Card className="gap-0 overflow-hidden rounded-none py-0">
         {filtered.length === 0 ? (
@@ -843,7 +877,7 @@ export function StudentsPage() {
             variant={student.is_active ? 'default' : 'secondary'}
             className="px-1.5 py-0.5 text-[9px] sm:px-2 sm:py-0.5 sm:text-xs"
           >
-            {student.is_active ? 'Active' : 'Inactive'}
+            {student.graduated_on ? 'Graduated' : student.is_active ? 'Active' : 'Inactive'}
           </Badge>
         </TableCell>
 
