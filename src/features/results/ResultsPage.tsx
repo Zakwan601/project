@@ -38,6 +38,7 @@ import {
   positionExamResults,
   examResultColumns,
   examResultComponentText,
+  examResultSubjectCounts,
   orderResultSubjects,
   examSubjectConfigValues,
   validExamSubjectConfig,
@@ -502,7 +503,7 @@ function StaffResults() {
     const headers = [
       'SN', 'Class', 'Exam', 'Exam Date', 'Roll', 'Student', 'Admission Number',
       ...columns.map(({ subject, column }) => `${examSubjectName(subject)} (${examSubjectCode(subject)}) ${column.label} / ${column.maximum}`),
-      'Total', ...(!totalOnly ? ['GPA', 'Grade'] : []), 'Position', ...(!totalOnly ? ['Failed Subjects'] : []),
+      'Pass', 'Fail', ...(!totalOnly ? ['GPA', 'Grade'] : []), 'Position',
     ]
     const rows = examResultRows.map((row, index) => [
       index + 1,
@@ -513,10 +514,9 @@ function StaffResults() {
       row.name,
       row.admission,
       ...columns.map(({ subject, column }) => examResultComponentText(row, subject, column, marks.get(`${row.id}:${subject.id}`))),
-      row.complete ? `${row.totalObtained} / ${row.totalMax}` : '',
+      ...(!totalOnly ? [examResultSubjectCounts(row).passed, examResultSubjectCounts(row).failed] : ['', '']),
       ...(!totalOnly ? [row.gpa, row.grade] : []),
       row.position,
-      ...(!totalOnly ? [row.complete ? row.failedSubjects : ''] : []),
     ])
     const classSlug = selectedExam.classes.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'class'
     const examSlug = (selectedExam.title || selectedExam.result_exam_types.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'exam'

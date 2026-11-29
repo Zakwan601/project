@@ -62,6 +62,16 @@ export interface ExamResultReportRow {
   position: number | null
 }
 
+export function examResultSubjectCounts(row: Pick<ExamResultReportRow, 'subjects'>) {
+  return Object.values(row.subjects).reduce((counts, subject) => {
+    if (subject.complete) {
+      if (subject.passed && !subject.absent) counts.passed += 1
+      else counts.failed += 1
+    }
+    return counts
+  }, { passed: 0, failed: 0 })
+}
+
 export interface MarkDraft {
   creative: string
   written: string

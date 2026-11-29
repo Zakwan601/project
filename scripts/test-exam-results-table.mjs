@@ -29,7 +29,7 @@ const subjects = model.orderResultSubjects([
   creative_max: 10, written_max: 10, practical_max: 0 })))
 const rows = Array.from({ length: 35 }, (_, index) => ({ id: `student-${index}`, name: index === 0 ? 'MD. ABU BAKAR SIDDIQUE' : `Student Example ${index + 1}`,
   admission: `28${String(601 + index)}`, roll: 28601 + index,
-  subjects: Object.fromEntries(subjects.map((subject, subjectIndex) => [subject.id, { role: subjectIndex === 3 + index % 7 ? 'fourth' : 'main', obtained: 10, absent: index === 1 && subject.id === subjects[0].id, complete: index !== 2 }])),
+  subjects: Object.fromEntries(subjects.map((subject, subjectIndex) => [subject.id, { role: subjectIndex === 3 + index % 7 ? 'fourth' : 'main', obtained: 10, passed: !(index === 1 && subject.id === subjects[0].id), absent: index === 1 && subject.id === subjects[0].id, complete: index !== 2 }])),
   totalObtained: 140, totalMax: 200, complete: index !== 2, grade: index === 2 ? 'Incomplete' : 'A', gpa: index === 2 ? null : 4, position: index + 1 }))
 const marks = rows.flatMap((row, i) => subjects.map(subject => ({ id: `${row.id}:${subject.id}`, student_id: row.id,
   exam_subject_id: subject.id, creative_marks: i === 2 ? 6 : 10, written_marks: i === 2 ? null : 0,
@@ -61,6 +61,9 @@ for (const printMode of [false, true]) {
   assert.equal((mixed.match(/scope="col"/g) ?? []).length, 28, 'Only the two zero-maximum component columns disappear in screen and print')
 }
 for (const html of [screen, print]) {
+  assert.match(html, /<th[^>]*rowspan="2"[^>]*>Pass<\/th>/i)
+  assert.match(html, /<th[^>]*rowspan="2"[^>]*>Fail<\/th>/i)
+  assert.doesNotMatch(html, /<th[^>]*rowspan="2"[^>]*>Total<\/th>/i, 'Remove only the overall Total column')
   assert.equal((html.match(/\(4th\)/g) ?? []).length, rows.length, 'Label each student’s chosen fourth subject once beside its total, including pending totals')
   assert.equal((html.match(/scope="colgroup"/g) ?? []).length, 10)
   assert.equal((html.match(/scope="col"/g) ?? []).length, 30)
@@ -73,6 +76,15 @@ assert.doesNotMatch(print, />ID<\/th>/)
 assert.ok(print.includes('result-absent'))
 assert.ok(screen.includes('bg-red-50'))
 assert.equal((print.split('<tbody>')[1].match(/<tr/g) ?? []).length, 35)
+const mixedResultRow={...rows[0],gpa:0,grade:'F',subjects:Object.fromEntries(subjects.map((subject,index)=>[subject.id,{
+  ...rows[0].subjects[subject.id],complete:index<7,passed:index<3,absent:index===6,
+}]))}
+assert.deepEqual(model.examResultSubjectCounts(mixedResultRow),{passed:3,failed:4},'Count completed subjects, including fourth-subject failures and absences; exclude pending marks')
+assert.deepEqual(model.examResultSubjectCounts(rows[2]),{passed:0,failed:0},'Unentered subjects are not failures')
+for(const printMode of [false,true]) {
+  const counted=renderToStaticMarkup(React.createElement(context.exports.ExamResultsTable,{...props,rows:[mixedResultRow],print:printMode}))
+  assert.match(counted, />3<\/td><td[^>]*>4<\/td><td[^>]*>0\.00<\/td>/,'Screen and print must show Pass 3, Fail 4')
+}
 const absentFourthRow = { ...rows[0], subjects: Object.fromEntries(subjects.map((subject,index)=>[subject.id,{...rows[0].subjects[subject.id],role:index===0?'fourth':'main',absent:index===0}])) }
 for (const printMode of [false,true]) {
   const absentFourth = renderToStaticMarkup(React.createElement(context.exports.ExamResultsTable,{...props,rows:[absentFourthRow],print:printMode}))
