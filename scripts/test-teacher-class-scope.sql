@@ -133,7 +133,17 @@ BEGIN
   IF v_count<>0 THEN RAISE EXCEPTION 'Direct edit reached an unassigned student'; END IF;
   PERFORM public.correct_attendance_records(v_session_a,jsonb_build_array(jsonb_build_object('student_id',v_student_a,'status','late')),'Scope test reason');
   IF NOT EXISTS(SELECT 1 FROM public.attendance_records WHERE student_id=v_student_a AND status='late') THEN RAISE EXCEPTION 'Assigned attendance cannot be edited'; END IF;
-  PERFORM public.create_result_exam_routine_entries(v_exam_a,ARRAY[v_subject],v_date,'11:00');
+  v_blocked := false;
+  BEGIN PERFORM public.create_result_exam_routine_entries(v_exam_a,ARRAY[v_subject],v_date,'11:00'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN v_blocked:=true; END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Teacher could change the exam routine'; END IF;
+  UPDATE public.result_marks SET written_marks=75 WHERE exam_subject_id=v_exam_subject_a AND student_id=v_student_a;
+  GET DIAGNOSTICS v_count=ROW_COUNT;
+  IF v_count<>0 THEN RAISE EXCEPTION 'Teacher edited marks without a subject assignment'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claim.sub',v_admin::text,true);
+  PERFORM public.set_teacher_result_subjects(v_teacher,jsonb_build_array(jsonb_build_object('class_id',v_class_a,'subject_id',v_subject)));
+  PERFORM set_config('request.jwt.claim.sub',v_teacher::text,true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
   UPDATE public.result_marks SET written_marks=75 WHERE exam_subject_id=v_exam_subject_a AND student_id=v_student_a;
   GET DIAGNOSTICS v_count=ROW_COUNT;
   IF v_count<>1 THEN RAISE EXCEPTION 'Assigned marks cannot be edited'; END IF;

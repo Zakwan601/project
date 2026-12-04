@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { TeacherClassAssignments } from './TeacherClassAssignments'
+import { TeacherResultAssignments } from './TeacherResultAssignments'
 
 // Database RPC types are maintained manually in this project.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,7 +98,10 @@ export function AccessControlPage() {
     return result
   }, [permissionsQuery.data])
   const selectedProfile = profiles.find(profile => profile.id === selectedProfileId)
-  const savedPermissions = permissionsByProfile.get(selectedProfileId) ?? emptyPermissionState()
+  const storedPermissions = permissionsByProfile.get(selectedProfileId) ?? emptyPermissionState()
+  const savedPermissions = selectedProfile?.sub_admin_label === 'teacher'
+    ? { ...storedPermissions, results: { read: storedPermissions.results.read, write: false } }
+    : storedPermissions
   const permissions = draft?.profileId === selectedProfileId ? draft.permissions : savedPermissions
   const hasChanges = permissionDefinitions.some(item =>
     permissions[item.key].read !== savedPermissions[item.key].read
@@ -349,6 +353,7 @@ export function AccessControlPage() {
                 </div>
                 {!selectedProfile.is_active && <p className="mt-4 text-xs text-muted-foreground">This account is inactive. Assigned permissions do not grant access while it remains inactive.</p>}
                 {selectedProfile.sub_admin_label === 'teacher' && <TeacherClassAssignments key={selectedProfile.id} profileId={selectedProfile.id} active={selectedProfile.is_active} />}
+                {selectedProfile.sub_admin_label === 'teacher' && <TeacherResultAssignments key={`subjects:${selectedProfile.id}`} profileId={selectedProfile.id} active={selectedProfile.is_active} shared={selectedProfile.is_open_account} />}
               </div>
 
               <div className="p-4 sm:p-6">
@@ -373,7 +378,7 @@ export function AccessControlPage() {
                                   aria-label={`Allow ${item.label} read access`} />
                               </div>
                               <div className="flex min-h-10 items-center justify-center">
-                                <Checkbox checked={selectedProfile.sub_admin_label === 'teacher' && (key === 'announcements' || key === 'vacations') ? false : permissions[key].write} disabled={editingDisabled || !item.supportsWrite || (selectedProfile.sub_admin_label === 'teacher' && (key === 'announcements' || key === 'vacations'))}
+                                <Checkbox checked={selectedProfile.sub_admin_label === 'teacher' && (key === 'announcements' || key === 'vacations' || key === 'results') ? false : permissions[key].write} disabled={editingDisabled || !item.supportsWrite || (selectedProfile.sub_admin_label === 'teacher' && (key === 'announcements' || key === 'vacations' || key === 'results'))}
                                   onCheckedChange={checked => setPermission(key, 'write', checked === true)}
                                   aria-label={`Allow ${item.label} write access`} />
                               </div>

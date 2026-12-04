@@ -60,16 +60,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               { data: studentData, error: studentError },
               { data: permissionData, error: permissionError },
               { data: assignmentData, error: assignmentError },
+              { data: subjectAssignmentData, error: subjectAssignmentError },
             ] = await Promise.all([
               supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
               supabase.from('students').select('*').eq('profile_id', userId).maybeSingle(),
               supabase.from('sub_admin_permissions').select('*').eq('profile_id', userId),
               supabase.from('teacher_class_assignments').select('class_id').eq('profile_id', userId),
+              supabase.from('teacher_result_subject_assignments').select('class_id,subject_id').eq('profile_id', userId),
             ])
             if (profileQueryError) throw profileQueryError
             if (studentError) throw studentError
             if (permissionError) throw permissionError
             if (assignmentError) throw assignmentError
+            if (subjectAssignmentError) throw subjectAssignmentError
 
             const loadedProfile = profileData as Profile | null
             const linkedStudent = studentData as Student | null
@@ -83,6 +86,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               role: loadedProfile.role, label: loadedProfile.sub_admin_label, active: loadedProfile.is_active,
               permissions: [...(permissionData ?? []) as SubAdminPermission[]].sort((a, b) => a.permission_key.localeCompare(b.permission_key)),
               classes: (assignmentData as { class_id: string }[] ?? []).map(row => row.class_id).sort(),
+              shared: loadedProfile.is_open_account,
+              resultSubjects: (subjectAssignmentData as { class_id: string; subject_id: string }[] ?? []).map(row => `${row.class_id}:${row.subject_id}`).sort(),
             })
             if (loadedUserIdRef.current === userId && accessScopeRef.current !== fingerprint) {
               void queryClient.resetQueries().catch(() => undefined)
@@ -234,7 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (profile?.role === 'admin') return true
     if (profile?.role !== 'sub_admin') return false
     if (profile.sub_admin_label === 'teacher' && (permission === 'devices'
-      || (access === 'write' && (permission === 'announcements' || permission === 'vacations')))) return false
+      || (access === 'write' && (permission === 'announcements' || permission === 'vacations' || permission === 'results')))) return false
     const grant = permissions.find(item => item.permission_key === permission)
     return access === 'write' ? Boolean(grant?.can_write) : Boolean(grant?.can_read)
   }, [permissions, profile?.role, profile?.sub_admin_label])

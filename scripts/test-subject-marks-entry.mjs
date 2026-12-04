@@ -21,12 +21,14 @@ const options = [{ id: 'accounting-option', first_paper_subject_id: 'accounting-
 const papers = [{ id: 'accounting-group', first_paper_subject_id: 'accounting-paper1', second_paper_subject_id: 'accounting-paper2' }]
 let stored = [{ id: 'existing', student_id: 'Ann', exam_subject_id: subject.id, creative_marks: 10, written_marks: 0, practical_marks: null, is_absent: false }]
 let roleCanWrite = true, failSave = false, frames = new Map(), frame, cursor, nodes, queries, active, effects
+let subjectAssignments = []
 let nextTimer = 0
 const timers = new Map(), pending = [], writes = [], invalidations = [], errors = []
 const adapter = props => React.createElement('adapter', props, props.children)
 const ui = new Proxy({}, { get: () => adapter })
 const dataFor = key => {
   switch (key[0]) {
+    case 'result-mark-access': return subjectAssignments
     case 'marks-entry-exams': return exams
     case 'result-exam-subjects': return key[1] === exams[0].id ? [subject] : key[1] === exams[1].id ? [tutorial] : []
     case 'result-roster': return key[1] === 'business' ? students : [{ ...students[0], id: 'Other', first_name: 'Other', class_group: 'humanities' }]
@@ -70,8 +72,9 @@ function load(path) {
     if (name === 'react') return fakeReact
     if (name === '@tanstack/react-query') return queryHooks
     if (name === '@/lib/supabase') return { supabase: db }
-    if (name === '@/contexts/AuthContext') return { useAuth: () => ({ user: { id: 'teacher' }, can: () => roleCanWrite }) }
+    if (name === '@/contexts/AuthContext') return { useAuth: () => ({ user: { id: 'teacher' }, profile: { sub_admin_label: 'teacher', is_open_account: false }, can: (_key, access = 'read') => access === 'write' ? roleCanWrite : true }) }
     if (name === '@/hooks/useClasses') return { useClasses: () => ({ data: [{ id: 'business' }, { id: 'humanities' }] }) }
+    if (name === '@/hooks/useResultMarkAccess') return load('../src/hooks/useResultMarkAccess.ts')
     if (name === './result-model') return load('../src/features/results/result-model.ts')
     if (name === './ResultControls') return { MarkInput: props => React.createElement('mark-input', props) }
     if (name === 'sonner') return { toast: { error: error => errors.push(error) } }
@@ -153,7 +156,15 @@ exams[1].status = 'published'; render()
 assert.equal(input('Other', 'total').props.disabled, true, 'Published marks are read-only')
 const count = writes.length; input('Other', 'total').props.onChange('19'); await tick(); assert.equal(writes.length, count)
 exams[1].status = 'draft'; roleCanWrite = false; render()
-assert.equal(input('Other', 'total').props.disabled, true, 'Write permission remains required')
+assert.ok(!input('Other', 'total'), 'Read-only accounts have no editable subject roster')
+subjectAssignments = [{ exam_id: exams[0].id, exam_subject_id: subject.id, class_id: 'business' }]
+select('marks-class', 'business'); select('marks-subject', subject.id); render()
+assert.equal(input('Ann', 'creative').props.disabled, false, 'A subject teacher can edit their designated subject without global results write')
+assert.ok(!nodes.some(node => node.props.value === 'humanities'), 'Subject accounts cannot select an unassigned examination class')
+input('Ann', 'creative').props.onChange('24'); render(); await tick()
+assert.equal(writes.at(-1).creative_marks, 24)
+subjectAssignments = []; render()
+assert.ok(!nodes.some(node => node.type === 'mark-input'), 'Revoked subject access removes the marks roster')
 
 assert.throws(() => subjectMarkValues(subject, { creative: '71', written: '', practical: '', absent: false }), /between 0 and 70/)
 assert.throws(() => subjectMarkValues(subject, { creative: '-1', written: '', practical: '', absent: false }), /between/)

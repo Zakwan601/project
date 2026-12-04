@@ -34,6 +34,7 @@ export function TeacherClassAssignments({ profileId, active }: { profileId: stri
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['teacher-class-assignments', profileId] })
+      await queryClient.invalidateQueries({ queryKey: ['teacher-result-subject-assignments', profileId] })
       setDraft(null)
       toast.success('Teacher classes saved')
     },

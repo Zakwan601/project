@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { useClasses } from '@/hooks/useClasses'
+import { useResultMarkAccess } from '@/hooks/useResultMarkAccess'
 import type { Student, SubjectCourseOption } from '@/types/database'
 import { ErrorState, LoadingState } from '@/components/shared/PageHeader'
 import { Input } from '@/components/ui/input'
@@ -33,6 +34,7 @@ export function subjectMarkValues(subject: ExamSubject, draft: MarkDraft) {
 }
 
 export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
+  const access = useResultMarkAccess()
   const { data: classes = [] } = useClasses()
   const [classId, setClassId] = useState(exam.class_id)
   const [subjectId, setSubjectId] = useState('')
@@ -48,7 +50,7 @@ export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
       return data
     },
   })
-  const availableExams = (exams.data ?? [exam]).filter(item => classes.some(cls => cls.id === item.class_id))
+  const availableExams = (exams.data ?? [exam]).filter(item => classes.some(cls => cls.id === item.class_id) && access.canEditExam(item.id))
   const selectedExam = availableExams.find(item => item.class_id === classId)
   const group = selectedExam?.classes.class_group
   const subjects = useQuery<ExamSubject[]>({
@@ -61,7 +63,8 @@ export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
       return data
     },
   })
-  const subject = subjects.data?.find(item => item.id === subjectId)
+  const writableSubjects = subjects.data?.filter(item => access.canEditSubject(item.id)) ?? []
+  const subject = writableSubjects.find(item => item.id === subjectId)
   const roster = useQuery<Student[]>({
     queryKey: ['result-roster', selectedExam?.class_id, selectedExam?.exam_date], enabled: Boolean(selectedExam && subject),
     queryFn: async () => {
@@ -126,11 +129,11 @@ export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
         {availableExams.map(item => <SelectItem key={item.id} value={item.class_id}>{item.classes.name}</SelectItem>)}
       </SelectContent></Select></div>
       <div className="space-y-1"><Label htmlFor="marks-subject">Subject</Label><Select value={subjectId} disabled={!selectedExam || subjects.isPending} onValueChange={value => { setSubjectId(value); setSearch('') }}><SelectTrigger id="marks-subject" className="w-full"><SelectValue placeholder="Choose subject" /></SelectTrigger><SelectContent>
-        {subjects.data?.map(item => <SelectItem key={item.id} value={item.id}>{subjectName(item)} · {item.result_subject_paper_groups?.code ?? item.subjects.code}</SelectItem>)}
+        {writableSubjects.map(item => <SelectItem key={item.id} value={item.id}>{subjectName(item)} · {item.result_subject_paper_groups?.code ?? item.subjects.code}</SelectItem>)}
       </SelectContent></Select></div>
     </div>
-    {error ? <ErrorState message={(error as Error).message} /> : subjects.isPending ? <LoadingState message="Loading subjects…" />
-      : !subjects.data?.length ? <p className="py-6 text-sm text-muted-foreground">Configure subjects for this examination first.</p>
+    {error || access.error ? <ErrorState message={((error || access.error) as Error).message} /> : !selectedExam ? <p className="py-6 text-sm text-muted-foreground">Choose an assigned class with a draft examination to enter marks.</p> : subjects.isPending ? <LoadingState message="Loading subjects…" />
+      : !writableSubjects.length ? <p className="py-6 text-sm text-muted-foreground">No subjects are available for mark entry in this examination.</p>
       : !subject ? <p className="py-6 text-sm text-muted-foreground">Choose a subject to enter marks for the class.</p>
       : loading ? <LoadingState message="Loading students and marks…" /> : <>
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{eligible.length} students · {selectedExam?.status === 'published' ? 'Published results are read-only.' : 'Changes save automatically.'}{totalPass && ` Total pass: ${subject.pass_mark}/${subject.creative_max + subject.written_max}. No separate CQ or MCQ pass marks.`}</p><Input aria-label="Search marks roster" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, roll or ID" className="h-8 w-full sm:w-64" /></div>
@@ -138,6 +141,7 @@ export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
           <TableHead className="w-12">Roll</TableHead><TableHead className="min-w-36">Student</TableHead>
           {!totalOnly && <TableHead>{totalPass ? 'CQ' : 'Creative'} / {subject.creative_max}</TableHead>}<TableHead>{totalOnly ? 'Marks' : 'MCQ'} / {subject.written_max}</TableHead>{!totalOnly && !totalPass && <TableHead>Practical / {subject.practical_max}</TableHead>}<TableHead>Total</TableHead><TableHead>Absent</TableHead><TableHead className="w-20">Status</TableHead>
         </TableRow></TableHeader><TableBody>{visible.map(student => <SubjectMarkRow key={`${subject.id}:${student.id}`} student={student} subject={subject} exam={selectedExam!} mark={marksByStudent.get(student.id)} totalOnly={totalOnly}
+          writable={access.canEditSubject(subject.id) && selectedExam?.status === 'draft'}
           fourth={examSubjectRoleForStudent(subject, curriculumById.get(student.id)!, options.data ?? [], paperGroups.data ?? []) === 'fourth'} />)}
           {!visible.length && <TableRow><TableCell colSpan={totalOnly ? 6 : totalPass ? 7 : 8} className="py-8 text-center text-muted-foreground">{eligible.length ? 'No students match your search.' : 'No students take this subject.'}</TableCell></TableRow>}
         </TableBody></Table></div>
@@ -145,10 +149,10 @@ export function SubjectMarksEntry({ exam }: { exam: ExamWithDetails }) {
   </div>
 }
 
-function SubjectMarkRow({ student, subject, exam, mark, totalOnly, fourth }: {
-  student: Student; subject: ExamSubject; exam: ExamWithDetails; mark?: MarkRow; totalOnly: boolean; fourth: boolean
+function SubjectMarkRow({ student, subject, exam, mark, totalOnly, fourth, writable }: {
+  student: Student; subject: ExamSubject; exam: ExamWithDetails; mark?: MarkRow; totalOnly: boolean; fourth: boolean; writable: boolean
 }) {
-  const { user, can } = useAuth()
+  const { user } = useAuth()
   const qc = useQueryClient()
   const [draft, setDraft] = useState(() => markDraft(mark))
   const [status, setStatus] = useState('')
@@ -156,11 +160,11 @@ function SubjectMarkRow({ student, subject, exam, mark, totalOnly, fourth }: {
   const version = useRef(0)
   const savedVersion = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const writable = can('results', 'write') && exam.status === 'draft'
   const totalPass = isTotalPassExam(exam)
   const save = useMutation({
     scope: { id: `subject-marks:${subject.id}:${student.id}` },
     mutationFn: async ({ value, revision }: { value: MarkDraft; revision: number }) => {
+      if (!writable) throw new Error('You no longer have permission to enter marks for this subject.')
       const { error } = await db.from('result_marks').upsert({ exam_subject_id: subject.id, student_id: student.id,
         ...subjectMarkValues(subject, value), entered_by: user?.id }, { onConflict: 'exam_subject_id,student_id' })
       if (error) throw error

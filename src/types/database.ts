@@ -48,6 +48,11 @@ export interface Database {
         Insert: { profile_id: string; class_id: string; created_at?: string }
         Update: { profile_id?: string; class_id?: string }
       }
+      teacher_result_subject_assignments: {
+        Row: { profile_id: string; class_id: string; subject_id: string; created_at: string }
+        Insert: { profile_id: string; class_id: string; subject_id: string; created_at?: string }
+        Update: { profile_id?: string; class_id?: string; subject_id?: string }
+      }
       academic_years: {
         Row: AcademicYear
         Insert: Omit<AcademicYear, 'id' | 'created_at'>

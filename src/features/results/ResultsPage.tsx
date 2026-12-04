@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { useClasses } from '@/hooks/useClasses'
+import { useResultMarkAccess } from '@/hooks/useResultMarkAccess'
 import { EmptyState, ErrorState } from '@/components/shared/PageHeader'
 import { ResultSheet, ResultSignatures } from '@/features/results/ResultSheet'
 import { printReportCard, printReportCards, prepareResultSignatures } from '@/lib/printReportCard'
@@ -194,6 +195,7 @@ function StaffResults() {
   const isExamPage = Boolean(routeExamId)
   const { can, role } = useAuth()
   const canWrite = can('results', 'write')
+  const { canEnterMarks } = useResultMarkAccess()
   const canPublishResults = role === 'admin'
   const canEditExamination = role === 'admin'
   const qc = useQueryClient()
@@ -280,8 +282,8 @@ function StaffResults() {
   }, [routeExamId])
 
   useEffect(() => {
-    if (!canWrite && activeTab === 'marks') setActiveTab(isExamPage ? 'results' : 'overview')
-  }, [activeTab, canWrite, isExamPage])
+    if (!canEnterMarks && activeTab === 'marks') setActiveTab(isExamPage ? 'results' : 'overview')
+  }, [activeTab, canEnterMarks, isExamPage])
 
   const selectedClassGroup = classes.find(item => item.id === classId)?.class_group
   const subjectGroup = isExamPage ? selectedClassGroup : settingsGroup
@@ -846,7 +848,7 @@ function StaffResults() {
           {isExamPage && <div className={activeTab === 'results' || activeTab === 'preview' ? 'mb-0 sm:mb-3' : 'mb-3'}>
             <TabsList className="exam-detail-tabs justify-start gap-1 bg-transparent p-0">
               <TabsTrigger value="routine" disabled={!selectedExam} className="rounded-none border-b-2 border-transparent px-3 py-2 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent"> Routine</TabsTrigger>
-              {canWrite && <TabsTrigger value="marks" disabled={!selectedExam} className="rounded-none border-b-2 border-transparent px-3 py-2 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent"> Enter marks</TabsTrigger>}
+              {canEnterMarks && <TabsTrigger value="marks" disabled={!selectedExam} className="rounded-none border-b-2 border-transparent px-3 py-2 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent"> Enter marks</TabsTrigger>}
               <TabsTrigger value="results" disabled={!selectedExam} className="rounded-none border-b-2 border-transparent px-3 py-2 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent"> Tabulation sheet</TabsTrigger>
               <TabsTrigger value="preview" disabled={!selectedExam} className="rounded-none border-b-2 border-transparent px-3 py-2 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent">Report card</TabsTrigger>
             </TabsList>
@@ -899,7 +901,7 @@ function StaffResults() {
               <ExamScheduleManager examGroupId={selectedExam.exam_group_id} classId={selectedExam.class_id} canWrite={canWrite} hasRegularClasses={selectedExam.has_regular_classes} combineSubjectPapers={selectedExam.combine_subject_papers} />
             </>}
           </TabsContent>
-          {canWrite && <TabsContent value="marks" className="mt-0">
+          {canEnterMarks && <TabsContent value="marks" className="mt-0">
             {selectedExam && <SubjectMarksEntry key={selectedExam.id} exam={selectedExam} />}
           </TabsContent>}
           <TabsContent value="results" className="mt-0 min-w-0 max-w-full overflow-hidden">
