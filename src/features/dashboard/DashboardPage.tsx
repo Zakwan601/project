@@ -1,4 +1,5 @@
 import { AdminDailyPresence } from './AdminDailyPresence'
+import { TeacherCurrentClass } from './TeacherCurrentClass'
 import { motion } from 'framer-motion'
 import { AlarmClock, CalendarCheck, CheckCircle, Clock, GraduationCap, Users, UserX } from 'lucide-react'
 import { format } from 'date-fns'
@@ -75,6 +76,8 @@ export function DashboardPage() {
           {profile?.sub_admin_label === 'teacher' ? "Today's attendance for your assigned classes." : "Today's school attendance at a glance."}
         </p>
       </motion.div>
+
+      {profile?.role === 'sub_admin' && profile.sub_admin_label === 'teacher' && <TeacherCurrentClass />}
 
       <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
         <SummaryCard icon={Users} label="Students" value={error ? '—' : stats?.totalStudents ?? 0} loading={isLoading} to="/students" />
